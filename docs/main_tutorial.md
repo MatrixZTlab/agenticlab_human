@@ -142,7 +142,7 @@ python src/agenticlab_human/perception/detection/yolo.py  --image output/x5_http
 python -m agenticlab_human.execution.pipeline pipeline   --object number_block_2   --target red_bin   --config configs/execution/x5_pipeline.yaml   --execute
 ```
 
-### 6. Run pick-place-pour execution loop on X5
+### 6. Run pick-place-pour execution loop on X5 (3 loops)
 ```bash
-
+python src/agenticlab_human/execution/pipeline_loop.py --plan /home/agenticlab/Project/agenticlab_human/output/execution/20260630_172905_564516/action_sequence.json --max-loops 3 --execute
 ```

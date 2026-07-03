@@ -324,46 +324,7 @@ candidate.metadata:
 这和 `RemoteX5ActionBackend` / `FlexivActionBackend` 当前期待的 camera-frame
 `GraspCandidate` 对齐。
 
-## 2026-06-10 最小真实验证
-
-使用：
-
-```text
-RGB:      output/x5_http_captures/local/orbbec-0000641176_rgb.png
-Depth:    output/x5_http_captures/local/orbbec-0000641176_depth_mm.npy
-BBox:     [558, 550, 608, 612]
-Object:   number-block-3
-Camera:   Gemini335 from configs/perception/camera_config.yaml
-```
-
-结果：
-
-```text
-server health: ok
-backend: graspnet
-device: cuda:0
-RGB/depth: 1280x720
-valid depth points: 725161
-workspace valid points: 5493
-returned grasps: 10
-top score: 0.513888
-top width: 0.077983 m
-top image_xy: [583, 584]
-camera profile: Gemini335
-request duration: 259.1 ms
-```
-
-top grasp 的投影点位于数字 3 方块 bbox 内。这个结果证明：
-
-```text
-本机已保存 RGB-D
-  -> agenticlab_human client
-  -> flexiv GraspNet server
-  -> checkpoint/CUDA inference
-  -> camera-frame grasp candidates
-```
-
-最小工作流已闭环，但还没有做 grasp 3D 可视化和机器人执行。
+# Reference
 
 ## 小 bbox 与 workspace offset
 
@@ -405,8 +366,8 @@ graspable 点少于固定的 `M_POINT=1024` 时仍直接调用 FPS，可能导�
 
 ## X5 grasp approach angle filter
 
-候选在 collision filtering、NMS、score threshold 和 score sorting 后，会执行
-X5 专用方向筛选：
+候选在 collision filtering、NMS、score threshold 和 score sorting 后，会执行  
+X5 专用方向筛选（世界坐标系x轴和grasp pose x轴的夹角）：
 
 ```text
 R_base_grasp = R_base_camera @ R_camera_grasp
@@ -421,12 +382,6 @@ angle = angle(approach_base, robot_base_+X)
 angle_threshold: 30
 ```
 
-即保留 `0° <= angle <= 30°` 的 top-50 候选，并维持原 score 排序。如果
+即保留 `0° <= angle <= 30°` 的 top-50 候选，并维持原 score 排序。如果  
 范围内没有候选，则返回夹角最接近范围中心的一个候选，避免把全部候选清空。
 
-## 下一步
-
-1. 把 YOLO 返回的真实 bbox 直接传给 `predict_from_files()`。
-2. 保存或显示点云和 top-N grasp geometry，确认姿态方向。
-3. 在 `ExecutionContext` 的 object-level refresh 中调用 GraspNet client。
-4. 由 execution backend 完成 camera-to-base transform 和真实抓取。

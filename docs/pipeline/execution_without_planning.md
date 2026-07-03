@@ -3,7 +3,7 @@
 现有的小拓相机（Gemini 335）、YOLO checkpoint、GraspNet HTTP 服务和 X5 HTTP
 控制整合为一条可以直接运行的执行流水线。
 
-第一阶段只支持：
+第一阶段：
 
 ```text
 pick(object) -> place(object, target)
@@ -13,7 +13,7 @@ pick(object) -> place(object, target)
 
 - TaskParser；
 - PDDL planner；
-- LLM 或 VLM；
+- VLM；
 - ActionChecker；
 - task description。
 
@@ -24,7 +24,7 @@ perception-to-execution 流程。
 detector:
   type: yolo
   # Use the trained closed-set tabletop checkpoint for real X5 execution.
-  model_path: data/checkpoints/<fine-tuned-model>.pt
+  model_path: train_yolo/runs/agenticlab_red_bin_002_yolo26s/weights/best.pt
   confidence: 0.25
   image_size: 960
 ```
@@ -44,7 +44,7 @@ p_world_place = p_world_target.copy()
 p_world_place[0] += place_offset_world_x_m
 ```
 
-- `place_offset_world_x_m`：修正最终 place target；
+- `place_offset_world_x_m`：最终place pose相对place target （2D->3D图像上的点）在x轴方向上的距离 ；
 - `place_approach_offset_x_m`：由最终 place pose 生成 preplace pose。
 
 ## 标准架构
@@ -80,14 +80,14 @@ rgb_image = Image.fromarray(frame.rgb)
 
 place 必须重新拍摄。pick 已经改变场景，不能继续使用 pick 前的目标位置。
 
-### 第二步：检测目标并选择随机放置像素
+### 第二步：place target检测目标并选择随机放置像素
 
 ```python
 detection = runtime.detector.detect(rgb_image, [target_name])
 if not detection.success or detection.num_objects == 0:
     return failed_place("Target detection failed")
 
-detection.set_random_obj_point(margin_ratio=0.5)
+detection.set_random_obj_point(margin_ratio=0.5) 
 target_pixel = detection.get_object_center()
 ```
 
@@ -151,7 +151,7 @@ p_world_place = p_world_target.copy()
 p_world_place[0] += place_offset_world_x_m
 ```
 
-保存：
+保存（后续可以隐藏在verbose模式或者logger里面）：
 
 - RGB 和 depth；
 - detector 输出；
@@ -215,7 +215,7 @@ pipeline:
 detector:
   type: yolo
   # Use the trained closed-set tabletop checkpoint for real X5 execution.
-  model_path: data/checkpoints/<fine-tuned-model>.pt
+  model_path: train_yolo/runs/agenticlab_red_bin_002_yolo26s/weights/best.pt
   confidence: 0.25
   image_size: 960
 
@@ -258,46 +258,4 @@ manifest 至少记录：
 - `place_offset_world_x_m`；
 - 每个 robot HTTP request ID；
 - 最终结果或失败阶段。
-
-## 失败处理
-
-以下情况必须在机器人运动前失败：
-
-- X5 或 GraspNet health check 失败；
-- RGB-D 不合法或未同步；
-- detector checkpoint 不存在；
-- 请求类别不在 YOLO checkpoint classes 中；
-- object 或 target 检测失败；
-- 没有可用 grasp；
-- target depth 无效；
-- `T_world_camera` 或计算结果存在非有限值；
-- place 没有同一 runtime 中成功的 pick；
-- 真机执行没有标定的 world-X offset 或 place orientation。
-
-机器人开始运动后：
-
-- backend 按现有规则发送 X5 stop；
-- 不自动重试物理运动；
-- 保存失败前产生的全部产物；
-- 再次真机执行前需要 operator 确认。
-
-## 最小实现顺序
-
-1. 用 `SceneSnapshot` 包装现有 capture 和保存结果。
-2. 实现 `execute_pick()` 和 `execute_place()`，跑通闭环。
-3. 实现 GraspNet adapter 和 place target 几何函数。
-4. 增加 X5 world-X offset 和固定 orientation。
-5. 完成 mock HTTP 测试并验证真机：
-  - capture；
-  - detection 和 place point geometry；
-  - grasp request；
-  - pick、place 和 gripper。
-
-`RemoteX5SceneProvider` 延后到多数据源或 capture 逻辑明显复杂时再实现。
-
-## 后续工作
-
-- container、surface 和 stacking 的特殊 place policy；
-- reset
-- full-scene 多物体 grasp cache；
 
